@@ -3,11 +3,14 @@ import { logger } from '../../utils/logger';
 import {
   extractJsonFromText,
   validateGeneratedQuizOutput,
+  validateGeneratedSocialCaptionOutput,
   type AiProvider,
   type AnswerQuestionRequest,
   type AnswerQuestionResult,
   type GenerateQuizRequest,
   type GenerateQuizResult,
+  type GenerateSocialCaptionRequest,
+  type GenerateSocialCaptionResult,
   type SummarizeLessonRequest,
   type SummarizeLessonResult,
 } from './aiProvider';
@@ -63,10 +66,15 @@ export class GeminiAiProvider implements AiProvider {
     systemInstruction: string,
     userPrompt: string,
     jsonMode: boolean,
+    imagePart?: { inlineData: { mimeType: string; data: string } },
   ): Promise<{ text: string; tokensUsed: number | null }> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
     try {
+      const userParts: Array<Record<string, unknown>> = [{ text: userPrompt }];
+      if (imagePart !== undefined) {
+        userParts.unshift(imagePart);
+      }
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
         {
@@ -77,7 +85,7 @@ export class GeminiAiProvider implements AiProvider {
           },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            contents: [{ role: 'user', parts: userParts }],
             generationConfig: {
               temperature: 0.7,
               maxOutputTokens: 4096,
@@ -169,5 +177,44 @@ export class GeminiAiProvider implements AiProvider {
     ].join('\n');
     const { text, tokensUsed } = await this.callGemini(systemInstruction, userPrompt, false);
     return { answer: text, tokensUsed };
+  }
+
+  async generateSocialCaption(
+    request: GenerateSocialCaptionRequest,
+  ): Promise<GenerateSocialCaptionResult> {
+    const systemInstruction = [
+      'You write social-media captions for DF Learn, an online learning platform.',
+      'Return ONLY a JSON object with this exact shape:',
+      '{"caption": "...", "hashtags": ["#DFLearn", "..."]}',
+      'The caption is 1-3 short sentences, friendly and specific to the image or topic.',
+      'Write ONLY about what the image shows or the topic provided. Never invent course names,',
+      'prices, dates or claims that are not in the input. When the image is unclear, keep the',
+      'caption general instead of guessing details. Include 3-8 relevant hashtags.',
+    ].join(' ');
+    const userPrompt = [
+      request.context !== undefined && request.context !== ''
+        ? `Topic: ${request.context}`
+        : 'Topic: a new post from DF Learn',
+      request.imageBase64 !== undefined
+        ? 'Look at the attached image and write the caption about what it shows.'
+        : 'No image was provided — write the caption from the topic only.',
+    ].join('\n');
+    const imagePart =
+      request.imageBase64 !== undefined && request.imageMimeType !== undefined
+        ? {
+            inlineData: {
+              mimeType: request.imageMimeType,
+              data: request.imageBase64,
+            },
+          }
+        : undefined;
+    const { text, tokensUsed } = await this.callGemini(
+      systemInstruction,
+      userPrompt,
+      true,
+      imagePart,
+    );
+    const validated = validateGeneratedSocialCaptionOutput(extractJsonFromText(text));
+    return { caption: validated.caption, hashtags: validated.hashtags, tokensUsed };
   }
 }

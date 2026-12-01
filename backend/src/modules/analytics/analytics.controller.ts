@@ -4,11 +4,19 @@ import type { AuthenticatedUser } from '../../middleware/authenticate';
 import {
   getAdminOverview,
   getAdminTrends,
+  getBestSellingCourses as getBestSellingCoursesService,
+  getEnrollmentTrends as getEnrollmentTrendsService,
   getInstructorCourseAnalytics as getInstructorCourseAnalyticsService,
   getInstructorOverview as getInstructorOverviewService,
+  getStuckLessons as getStuckLessonsService,
   type AnalyticsViewer,
 } from './analytics.service';
-import type { TrendsQuery } from './analytics.validators';
+import type {
+  BestSellersQuery,
+  EnrollmentTrendsQuery,
+  StuckLessonsQuery,
+  TrendsQuery,
+} from './analytics.validators';
 
 /** Reads the validated query from the request (set by validateQuery). */
 function validatedQuery<T>(request: Request): T {
@@ -52,4 +60,41 @@ export async function getInstructorCourseAnalytics(
   const courseId = request.params.courseId as string;
   const analytics = await getInstructorCourseAnalyticsService(courseId, viewerFrom(request));
   sendSuccess(response, 200, analytics, 'Course analytics retrieved');
+}
+
+/** GET /api/v1/admin/analytics/best-sellers — courses ranked by enrollments. */
+export async function getBestSellers(request: Request, response: Response): Promise<void> {
+  const query = validatedQuery<BestSellersQuery>(request);
+  const bestSellers = await getBestSellingCoursesService(query.limit);
+  sendSuccess(response, 200, { bestSellers }, 'Best-selling courses retrieved');
+}
+
+/** GET /api/v1/instructor/analytics/best-sellers — the instructor's own courses ranked. */
+export async function getInstructorBestSellers(
+  request: Request,
+  response: Response,
+): Promise<void> {
+  const query = validatedQuery<BestSellersQuery>(request);
+  const viewer = viewerFrom(request);
+  const instructorId = viewer.role === 'admin' ? undefined : viewer.id;
+  const bestSellers = await getBestSellingCoursesService(query.limit, instructorId);
+  sendSuccess(response, 200, { bestSellers }, 'Best-selling courses retrieved');
+}
+
+/** GET /api/v1/admin/analytics/enrollment-trends — per-day enrollments over a date range. */
+export async function getEnrollmentTrends(
+  request: Request,
+  response: Response,
+): Promise<void> {
+  const query = validatedQuery<EnrollmentTrendsQuery>(request);
+  const trends = await getEnrollmentTrendsService(query.startDate, query.endDate);
+  sendSuccess(response, 200, trends, 'Enrollment trends retrieved');
+}
+
+/** GET .../courses/:courseId/stuck-lessons — lowest lesson completion first. */
+export async function getStuckLessons(request: Request, response: Response): Promise<void> {
+  const courseId = request.params.courseId as string;
+  const query = validatedQuery<StuckLessonsQuery>(request);
+  const stuckLessons = await getStuckLessonsService(courseId, viewerFrom(request), query.limit);
+  sendSuccess(response, 200, stuckLessons, 'Stuck lessons retrieved');
 }

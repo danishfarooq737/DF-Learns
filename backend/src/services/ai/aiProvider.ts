@@ -44,6 +44,21 @@ export interface AnswerQuestionResult {
   tokensUsed: number | null;
 }
 
+export interface GenerateSocialCaptionRequest {
+  /** What the post is about (course title, topic, announcement). */
+  context?: string;
+  /** Raw base64 image bytes (no data-URL prefix), when the admin uploaded a picture. */
+  imageBase64?: string;
+  /** MIME type of the uploaded image, e.g. image/jpeg. */
+  imageMimeType?: string;
+}
+
+export interface GenerateSocialCaptionResult {
+  caption: string;
+  hashtags: string[];
+  tokensUsed: number | null;
+}
+
 /**
  * Provider-agnostic AI interface (brief §6F). The rest of the app only
  * ever talks to this interface — swapping providers never touches the
@@ -56,6 +71,15 @@ export interface AiProvider {
   generateQuiz(request: GenerateQuizRequest): Promise<GenerateQuizResult>;
   summarizeLesson(request: SummarizeLessonRequest): Promise<SummarizeLessonResult>;
   answerQuestion(request: AnswerQuestionRequest): Promise<AnswerQuestionResult>;
+  /**
+   * Writes a social-media caption + hashtags for a post. When an image
+   * is supplied, a multimodal provider looks at it; a text-only
+   * provider captions from the context alone and says so in the caption
+   * only by sticking to the context (never inventing image details).
+   */
+  generateSocialCaption(
+    request: GenerateSocialCaptionRequest,
+  ): Promise<GenerateSocialCaptionResult>;
 }
 
 /**
@@ -86,6 +110,44 @@ export function validateGeneratedQuizOutput(rawOutput: unknown): CreateQuestionI
     throw aiInvalidResponseError({ issues: issueMessages });
   }
   return result.data.questions;
+}
+
+/** Strict schema for a provider's social-caption output. */
+const generatedSocialCaptionOutputSchema = z
+  .object({
+    caption: z.string().trim().min(1).max(2200),
+    hashtags: z
+      .array(z.string().trim().min(1).max(50))
+      .max(30)
+      .default([]),
+  })
+  .strict();
+
+export type GeneratedSocialCaptionOutput = z.infer<
+  typeof generatedSocialCaptionOutputSchema
+>;
+
+/**
+ * Validates raw provider output for social captions. Hashtags are
+ * normalised to a leading `#` (a provider returning "DFLearn" becomes
+ * "#DFLearn"). Throws a 502 AI_INVALID_RESPONSE on malformed output.
+ */
+export function validateGeneratedSocialCaptionOutput(
+  rawOutput: unknown,
+): GeneratedSocialCaptionOutput {
+  const result = generatedSocialCaptionOutputSchema.safeParse(rawOutput);
+  if (!result.success) {
+    const issueMessages = result.error.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    throw aiInvalidResponseError({ issues: issueMessages });
+  }
+  return {
+    caption: result.data.caption,
+    hashtags: result.data.hashtags.map((hashtag) =>
+      hashtag.startsWith('#') ? hashtag : `#${hashtag}`,
+    ),
+  };
 }
 
 /** Extracts a JSON value from provider text, tolerating ```json fences. */

@@ -4,6 +4,8 @@ import type {
   AnswerQuestionResult,
   GenerateQuizRequest,
   GenerateQuizResult,
+  GenerateSocialCaptionRequest,
+  GenerateSocialCaptionResult,
   SummarizeLessonRequest,
   SummarizeLessonResult,
 } from './aiProvider';
@@ -51,6 +53,20 @@ export class StubAiProvider implements AiProvider {
     return {
       answer: `Based on the course "${firstCourse}", here is what the material says: ${request.question} — see the lessons listed as sources below.`,
       tokensUsed: 75,
+    };
+  }
+
+  async generateSocialCaption(
+    request: GenerateSocialCaptionRequest,
+  ): Promise<GenerateSocialCaptionResult> {
+    const topic =
+      request.context !== undefined && request.context !== ''
+        ? request.context
+        : 'learning with DF Learn';
+    return {
+      caption: `Stub caption about ${topic}. Learn something new today with DF Learn!`,
+      hashtags: ['#DFLearn', '#OnlineLearning', '#LearnWithUs'],
+      tokensUsed: 40,
     };
   }
 }

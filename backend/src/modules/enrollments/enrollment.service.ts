@@ -17,6 +17,7 @@ import { findCourseById } from '../courses/course.repository';
 import type { CourseDocument } from '../courses/course.model';
 import { findUserById } from '../users/user.repository';
 import { issueCertificateForEnrollment } from '../certificates/certificate.service';
+import { recordLessonCompleted } from '../gamification/gamification.service';
 import { notifyUser } from '../notifications/notification.service';
 import { findLessonById, listLessonsForSection } from '../curriculum/lesson.repository';
 import { listSectionsForCourse } from '../curriculum/section.repository';
@@ -659,6 +660,16 @@ export async function updateLessonProgress(
   const enrollmentId = enrollment.id as string;
   const progress = await findOrCreateProgress(enrollmentId, lessonId);
   await applyAndSaveProgress(progress, enrollmentId, lessonId, input);
+  if (input.status === 'completed') {
+    try {
+      await recordLessonCompleted(studentId, courseId, lessonId);
+    } catch (error) {
+      logger.warn(
+        { error, studentId, courseId, lessonId },
+        'Gamification award failed; progress save unaffected',
+      );
+    }
+  }
   await refreshEnrollmentCompletion(enrollment, courseId);
   const refreshedEnrollment = await findEnrollmentByStudentAndCourse(studentId, courseId);
   if (refreshedEnrollment === null) {

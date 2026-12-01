@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getInstructorOverview } from '@/services/analytics.service';
+import { getInstructorBestSellers, getInstructorOverview } from '@/services/analytics.service';
 
 /** Formats a rate: null (no data) shows as a dash, a number as a percent. */
 function formatRate(rate: number | null): string {
@@ -22,8 +22,14 @@ export function InstructorAnalyticsPage(): ReactElement {
     queryFn: getInstructorOverview,
     retry: false,
   });
+  const bestSellersQuery = useQuery({
+    queryKey: ['instructor', 'analytics', 'best-sellers'],
+    queryFn: () => getInstructorBestSellers(5),
+    retry: false,
+  });
 
   const overview = overviewQuery.data;
+  const bestSellers = bestSellersQuery.data?.bestSellers ?? [];
 
   return (
     <div className="space-y-6">
@@ -117,6 +123,46 @@ export function InstructorAnalyticsPage(): ReactElement {
               </tbody>
             </table>
           </div>
+
+          <section
+            className="rounded-xl border bg-card p-4 shadow-sm"
+            aria-label="Best-selling courses"
+          >
+            <h3 className="font-display text-lg font-bold">Best-selling courses</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your courses ranked by enrollment count — the ones students pick most.
+            </p>
+            {bestSellersQuery.isPending ? (
+              <div className="mt-4 space-y-3" aria-label="Loading best sellers">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : bestSellers.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                No enrollments yet — your best sellers will show up here once students enroll.
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-2">
+                {bestSellers.map((bestSeller, index) => (
+                  <li
+                    key={bestSeller.courseId}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                  >
+                    <p>
+                      <span className="font-medium">
+                        {index + 1}. {bestSeller.courseTitle}
+                      </span>{' '}
+                      <span className="text-muted-foreground">
+                        — {bestSeller.enrollmentCount} enrollments ·{' '}
+                        {formatRate(bestSeller.completionRate)} completion
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </>
       )}
     </div>

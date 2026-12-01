@@ -7,18 +7,22 @@ import { errorHandler } from './middleware/errorHandler';
 import { notFound } from './middleware/notFound';
 import { requestId } from './middleware/requestId';
 import { adminRoutes } from './modules/admin/admin.routes';
-import {
-  adminAnalyticsRoutes,
-  instructorAnalyticsRoutes,
-} from './modules/analytics/analytics.routes';
+import { adminAnalyticsRoutes, instructorAnalyticsRoutes } from './modules/analytics/analytics.routes';
 import { authRoutes } from './modules/auth/auth.routes';
+import { adminBundleRoutes, bundleRoutes } from './modules/bundles/bundle.routes';
 import { adminCategoryRoutes, categoryRoutes } from './modules/categories/category.routes';
 import { certificateRoutes } from './modules/certificates/certificate.routes';
+import { adminCouponRoutes, couponRoutes } from './modules/coupons/coupon.routes';
 import { adminCourseRoutes, courseRoutes } from './modules/courses/course.routes';
 import { curriculumRoutes, sectionLessonRoutes } from './modules/curriculum/curriculum.routes';
 import { enrollmentCourseRoutes, myEnrollmentRoutes } from './modules/enrollments/enrollment.routes';
+import { forumRoutes } from './modules/forum/forum.routes';
+import { gamificationRoutes } from './modules/gamification/gamification.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import { notificationRoutes } from './modules/notifications/notification.routes';
+import { notesRoutes } from './modules/notes/notes.routes';
+import { adminReportRoutes } from './modules/reports/report.routes';
+import { socialPublisherRoutes } from './modules/social-publisher/socialPublisher.routes';
 import { adminAiRoutes, aiCourseRoutes, aiRoutes } from './modules/ai/ai.routes';
 import {
   attemptRoutes,
@@ -61,7 +65,12 @@ export function createApp(): Express {
   app.use('/api/v1/courses', enrollmentCourseRoutes);
   app.use('/api/v1/courses', quizCourseRoutes);
   app.use('/api/v1/courses', aiCourseRoutes);
+  app.use('/api/v1/courses', forumRoutes);
   app.use('/api/v1', sectionLessonRoutes);
+  app.use('/api/v1', notesRoutes);
+  app.use('/api/v1/gamification', gamificationRoutes);
+  app.use('/api/v1/bundles', bundleRoutes);
+  app.use('/api/v1/coupons', couponRoutes);
   app.use('/api/v1/quizzes', quizRoutes);
   app.use('/api/v1/questions', questionRoutes);
   app.use('/api/v1/attempts', attemptRoutes);
@@ -75,6 +84,10 @@ export function createApp(): Express {
   app.use('/api/v1/admin/analytics', adminAnalyticsRoutes);
   app.use('/api/v1/admin/courses', adminCourseRoutes);
   app.use('/api/v1/admin/categories', adminCategoryRoutes);
+  app.use('/api/v1/admin/bundles', adminBundleRoutes);
+  app.use('/api/v1/admin/coupons', adminCouponRoutes);
+  app.use('/api/v1/admin/reports', adminReportRoutes);
+  app.use('/api/v1/admin/social-publisher', socialPublisherRoutes);
   app.use('/api/v1/instructor/analytics', instructorAnalyticsRoutes);
 
   app.use(notFound);

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { logger } from '../../utils/logger';
 import {
   badRequestError,
   conflictError,
@@ -19,6 +20,7 @@ import { findLessonById } from '../curriculum/lesson.repository';
 import type { LessonDocument } from '../curriculum/lesson.model';
 import { findEnrollmentByStudentAndCourse } from '../enrollments/enrollment.repository';
 import type { EnrollmentDocument } from '../enrollments/enrollment.model';
+import { recordQuizPassed } from '../gamification/gamification.service';
 import { notifyUser } from '../notifications/notification.service';
 import { UserModel } from '../users/user.model';
 import {
@@ -1251,6 +1253,21 @@ export async function submitAttempt(
     courseId: quiz.course.toString(),
     quizId: quiz.id as string,
   });
+  try {
+    await recordQuizPassed(
+      studentId,
+      quiz.course.toString(),
+      quiz.id as string,
+      attempt.id as string,
+      attempt.percentage,
+      quiz.passingScorePercent,
+    );
+  } catch (error) {
+    logger.warn(
+      { error, studentId, quizId: quiz.id as string, attemptId: attempt.id as string },
+      'Gamification award failed; quiz submit unaffected',
+    );
+  }
   const questions = await listQuestionsForQuiz(quiz.id as string);
   return buildAttemptReview(attempt, quiz, questions);
 }

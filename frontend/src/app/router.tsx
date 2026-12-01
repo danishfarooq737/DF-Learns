@@ -32,9 +32,12 @@ function lazyNamed(
  * is an accessible loading state (aria-busy) shown while a chunk loads.
  */
 const AdminAuditLogsPage = lazyNamed(() => import('@/pages/AdminAuditLogsPage'), 'AdminAuditLogsPage');
+const AdminBundlesPage = lazyNamed(() => import('@/pages/AdminBundlesPage'), 'AdminBundlesPage');
 const AdminCategoriesPage = lazyNamed(() => import('@/pages/AdminCategoriesPage'), 'AdminCategoriesPage');
+const AdminCouponsPage = lazyNamed(() => import('@/pages/AdminCouponsPage'), 'AdminCouponsPage');
 const AdminCoursesPage = lazyNamed(() => import('@/pages/AdminCoursesPage'), 'AdminCoursesPage');
 const AdminDashboardPage = lazyNamed(() => import('@/pages/AdminDashboardPage'), 'AdminDashboardPage');
+const AdminReportsPage = lazyNamed(() => import('@/pages/AdminReportsPage'), 'AdminReportsPage');
 const AdminUsersPage = lazyNamed(() => import('@/pages/AdminUsersPage'), 'AdminUsersPage');
 const AssistantChatPage = lazyNamed(() => import('@/pages/AssistantChatPage'), 'AssistantChatPage');
 const CertificatesPage = lazyNamed(() => import('@/pages/CertificatesPage'), 'CertificatesPage');
@@ -43,21 +46,27 @@ const CourseDetailPage = lazyNamed(() => import('@/pages/CourseDetailPage'), 'Co
 const CourseFormPage = lazyNamed(() => import('@/pages/CourseFormPage'), 'CourseFormPage');
 const CoursesPage = lazyNamed(() => import('@/pages/CoursesPage'), 'CoursesPage');
 const CurriculumBuilderPage = lazyNamed(() => import('@/pages/CurriculumBuilderPage'), 'CurriculumBuilderPage');
+const ForumPage = lazyNamed(() => import('@/pages/ForumPage'), 'ForumPage');
+const GamificationPage = lazyNamed(() => import('@/pages/GamificationPage'), 'GamificationPage');
 const InstructorAnalyticsPage = lazyNamed(() => import('@/pages/InstructorAnalyticsPage'), 'InstructorAnalyticsPage');
 const InstructorCourseAnalyticsPage = lazyNamed(
   () => import('@/pages/InstructorCourseAnalyticsPage'),
   'InstructorCourseAnalyticsPage',
 );
 const LessonPlayerPage = lazyNamed(() => import('@/pages/LessonPlayerPage'), 'LessonPlayerPage');
+const MyBundlesPage = lazyNamed(() => import('@/pages/MyBundlesPage'), 'MyBundlesPage');
 const MyCoursesPage = lazyNamed(() => import('@/pages/MyCoursesPage'), 'MyCoursesPage');
 const MyLearningPage = lazyNamed(() => import('@/pages/MyLearningPage'), 'MyLearningPage');
+const MyNotesPage = lazyNamed(() => import('@/pages/NotesPage'), 'NotesPage');
 const NotFoundPage = lazyNamed(() => import('@/pages/NotFoundPage'), 'NotFoundPage');
 const ProfilePage = lazyNamed(() => import('@/pages/ProfilePage'), 'ProfilePage');
+const PrivacyPage = lazyNamed(() => import('@/pages/PrivacyPage'), 'PrivacyPage');
 const QuizAttemptPage = lazyNamed(() => import('@/pages/QuizAttemptPage'), 'QuizAttemptPage');
 const QuizAttemptsPage = lazyNamed(() => import('@/pages/QuizAttemptsPage'), 'QuizAttemptsPage');
 const QuizBuilderPage = lazyNamed(() => import('@/pages/QuizBuilderPage'), 'QuizBuilderPage');
 const QuizReviewPage = lazyNamed(() => import('@/pages/QuizReviewPage'), 'QuizReviewPage');
 const QuizzesPage = lazyNamed(() => import('@/pages/QuizzesPage'), 'QuizzesPage');
+const SocialPublisherPage = lazyNamed(() => import('@/pages/SocialPublisherPage'), 'SocialPublisherPage');
 const ForgotPasswordPage = lazyNamed(() => import('@/pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage');
 const ResetPasswordPage = lazyNamed(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage');
 const SignInPage = lazyNamed(() => import('@/pages/auth/SignInPage'), 'SignInPage');
@@ -111,6 +120,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
   },
   {
+    path: 'privacy',
+    element: lazyPage(<PrivacyPage />),
+    errorElement: <RouteErrorPage />,
+  },
+  {
     path: '/',
     element: (
       <ProtectedRoute>
@@ -127,6 +141,8 @@ export const router = createBrowserRouter([
         path: 'courses/:courseId/learn/:lessonId',
         element: lazyPage(<LessonPlayerPage />),
       },
+      { path: 'courses/:courseId/forum', element: lazyPage(<ForumPage />) },
+      { path: 'achievements', element: lazyPage(<GamificationPage />) },
       {
         path: 'my-courses',
         element: (
@@ -211,6 +227,30 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'admin/bundles',
+        element: (
+          <ProtectedRoute roles={['admin']}>{lazyPage(<AdminBundlesPage />)}</ProtectedRoute>
+        ),
+      },
+      {
+        path: 'admin/coupons',
+        element: (
+          <ProtectedRoute roles={['admin']}>{lazyPage(<AdminCouponsPage />)}</ProtectedRoute>
+        ),
+      },
+      {
+        path: 'admin/reports',
+        element: (
+          <ProtectedRoute roles={['admin']}>{lazyPage(<AdminReportsPage />)}</ProtectedRoute>
+        ),
+      },
+      {
+        path: 'admin/social-publisher',
+        element: (
+          <ProtectedRoute roles={['admin']}>{lazyPage(<SocialPublisherPage />)}</ProtectedRoute>
+        ),
+      },
+      {
         path: 'instructor/analytics',
         element: (
           <ProtectedRoute roles={['instructor', 'admin']}>
@@ -248,6 +288,18 @@ export const router = createBrowserRouter([
           <ProtectedRoute roles={['student']}>
             {lazyPage(<AssistantChatPage />)}
           </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'my-notes',
+        element: (
+          <ProtectedRoute roles={['student']}>{lazyPage(<MyNotesPage />)}</ProtectedRoute>
+        ),
+      },
+      {
+        path: 'my-bundles',
+        element: (
+          <ProtectedRoute roles={['student']}>{lazyPage(<MyBundlesPage />)}</ProtectedRoute>
         ),
       },
       { path: 'certificates', element: lazyPage(<CertificatesPage />) },

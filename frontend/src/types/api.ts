@@ -445,6 +445,49 @@ export interface CertificateVerification {
   verificationUrl: string;
 }
 
+/** Social Publisher platforms. Mirrors the backend SOCIAL_PLATFORMS. */
+export type SocialPlatform = 'instagram' | 'facebook' | 'linkedin' | 'tiktok';
+
+/** One platform's outcome for a published social post. */
+export interface SocialPlatformResult {
+  platform: SocialPlatform;
+  status: 'published' | 'failed' | 'not_configured' | 'draft';
+  externalPostId?: string;
+  error?: string;
+  publishedAt?: string;
+}
+
+/** A published social post (admin history entry). */
+export interface SocialPost {
+  id: string;
+  imageUrl: string;
+  caption: string;
+  hashtags: string[];
+  platforms: SocialPlatformResult[];
+  aiGenerated: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/admin/social-publisher/posts response data. */
+export interface SocialPostListResponse {
+  posts: SocialPost[];
+  pagination: PaginationMeta;
+}
+
+/** POST /api/v1/admin/social-publisher/caption response data. */
+export interface GeneratedCaption {
+  caption: string;
+  hashtags: string[];
+  provider: string;
+}
+
+/** GET /api/v1/admin/social-publisher/config response data. */
+export interface SocialPublisherConfig {
+  platforms: Record<SocialPlatform, boolean>;
+}
+
 /** Notification types (Sprint 7). */
 export type NotificationType =
   | 'course_approved'
@@ -611,6 +654,107 @@ export interface AdminUserListResponse {
   pagination: PaginationMeta;
 }
 
+/** --- Engagement group: Forum, Gamification, Notes & Bookmarks ------- */
+
+/** One forum thread. Mirrors the backend ForumThreadView. */
+export interface ForumThread {
+  id: string;
+  courseId: string;
+  title: string;
+  body: string;
+  author: { id: string; name: string };
+  isLocked: boolean;
+  replyCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/courses/:courseId/forum/threads response data. */
+export interface ForumThreadListResponse {
+  threads: ForumThread[];
+  pagination: PaginationMeta;
+}
+
+/** One forum post (answer or reply). Mirrors the backend ForumPostView. */
+export interface ForumPost {
+  id: string;
+  threadId: string;
+  author: { id: string; name: string };
+  body: string;
+  parentPostId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/courses/:courseId/forum/threads/:threadId response data. */
+export interface ForumThreadDetailResponse {
+  thread: ForumThread;
+  posts: ForumPost[];
+  pagination: PaginationMeta;
+}
+
+/** One user's points, badges and streak. Mirrors the backend GamificationSummaryView. */
+export interface GamificationSummary {
+  user: { id: string; name: string };
+  points: number;
+  lessonsCompletedCount: number;
+  quizzesPassedCount: number;
+  currentStreak: number;
+  longestStreak: number;
+  badges: string[];
+}
+
+/** GET /api/v1/gamification/my response data. */
+export interface GamificationSummaryResponse {
+  summary: GamificationSummary;
+}
+
+/** One leaderboard row. Mirrors the backend LeaderboardEntryView. */
+export interface LeaderboardEntry {
+  rank: number;
+  user: { id: string; name: string };
+  points: number;
+  currentStreak: number;
+  badges: string[];
+}
+
+/** GET /api/v1/gamification/leaderboard response data. */
+export interface LeaderboardResponse {
+  leaderboard: LeaderboardEntry[];
+}
+
+/** A personal lesson note. Mirrors the backend LessonNoteView. */
+export interface LessonNote {
+  id: string;
+  lessonId: string;
+  lessonTitle?: string;
+  courseId: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/notes/my response data. */
+export interface LessonNoteListResponse {
+  notes: LessonNote[];
+  pagination: PaginationMeta;
+}
+
+/** A lesson bookmark. Mirrors the backend LessonBookmarkView. */
+export interface LessonBookmark {
+  id: string;
+  lessonId: string;
+  lessonTitle?: string;
+  courseId: string;
+  createdAt: string;
+}
+
+/** GET /api/v1/bookmarks/my response data. */
+export interface LessonBookmarkListResponse {
+  bookmarks: LessonBookmark[];
+  pagination: PaginationMeta;
+}
+
 /** One audit log entry. Mirrors the backend AuditLogView. */
 export interface AuditLogEntry {
   id: string;
@@ -626,4 +770,117 @@ export interface AuditLogEntry {
 export interface AuditLogListResponse {
   auditLogs: AuditLogEntry[];
   pagination: PaginationMeta;
+}
+
+/** --- Commerce & reporting: bundles, coupons, advanced analytics, reports --- */
+
+/** One course inside a bundle. */
+export interface BundleCourse {
+  id: string;
+  title: string;
+  slug: string;
+  price: number;
+  status: string;
+}
+
+/** A course bundle. Mirrors the backend BundleView. */
+export interface Bundle {
+  id: string;
+  name: string;
+  description: string;
+  courses: BundleCourse[];
+  price: number;
+  enrollmentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/bundles and /api/v1/admin/bundles response data. */
+export interface BundleListResponse {
+  bundles: Bundle[];
+  pagination: PaginationMeta;
+}
+
+/** POST /api/v1/bundles/:bundleId/enroll response data. */
+export interface BundleEnrollmentResponse {
+  bundle: Bundle;
+  enrollments: Array<{ courseId: string; courseTitle: string; status: string }>;
+}
+
+/** A discount coupon. Mirrors the backend CouponView. */
+export interface Coupon {
+  id: string;
+  code: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  expiresAt: string;
+  usageLimit: number | null;
+  usedCount: number;
+  remainingUses: number | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /api/v1/admin/coupons response data. */
+export interface CouponListResponse {
+  coupons: Coupon[];
+  pagination: PaginationMeta;
+}
+
+/** POST /api/v1/coupons/validate and /apply response data. */
+export interface CouponValidation {
+  code: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  originalPrice: number;
+  discountAmount: number;
+  discountedPrice: number;
+}
+
+/** One row of the best-sellers ranking. */
+export interface BestSeller {
+  courseId: string;
+  courseTitle: string;
+  instructorName: string;
+  enrollmentCount: number;
+  completedCount: number;
+  completionRate: number | null;
+}
+
+/** GET .../analytics/best-sellers response data. */
+export interface BestSellersResponse {
+  bestSellers: BestSeller[];
+}
+
+/** One lesson where students get stuck (lowest completion first). */
+export interface StuckLesson {
+  lessonId: string;
+  title: string;
+  order: number;
+  completedCount: number;
+  enrolledStudents: number;
+  completionRate: number | null;
+  dropOffRate: number | null;
+}
+
+/** GET .../analytics/courses/:courseId/stuck-lessons response data. */
+export interface StuckLessonsResponse {
+  course: { id: string; title: string; status: CourseStatus };
+  enrollmentCount: number;
+  lessons: StuckLesson[];
+}
+
+/** One day of the enrollment-trends series. */
+export interface EnrollmentTrendDay {
+  date: string;
+  newEnrollments: number;
+}
+
+/** GET /api/v1/admin/analytics/enrollment-trends response data. */
+export interface EnrollmentTrendsResponse {
+  startDate: string;
+  endDate: string;
+  totalEnrollments: number;
+  series: EnrollmentTrendDay[];
 }

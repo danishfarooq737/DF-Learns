@@ -130,7 +130,209 @@ export interface InstructorCourseAnalyticsView {
   quizzes: InstructorQuizAnalyticsView[];
 }
 
-/** Rounds a ratio to a whole percent, or null when the denominator is zero. */
+export interface BestSellerView {
+  courseId: string;
+  courseTitle: string;
+  instructorName: string;
+  enrollmentCount: number;
+  completedCount: number;
+  /** Null when nobody is enrolled yet. */
+  completionRate: number | null;
+}
+
+export interface StuckLessonView {
+  lessonId: string;
+  title: string;
+  order: number;
+  completedCount: number;
+  enrolledStudents: number;
+  /** Null when nobody is enrolled yet. */
+  completionRate: number | null;
+  /** Null when nobody is enrolled yet — otherwise 100 minus the completion rate. */
+  dropOffRate: number | null;
+}
+
+export interface StuckLessonsView {
+  course: { id: string; title: string; status: CourseStatus };
+  enrollmentCount: number;
+  lessons: StuckLessonView[];
+}
+
+export interface EnrollmentTrendDayView {
+  date: string;
+  newEnrollments: number;
+}
+
+export interface EnrollmentTrendsView {
+  startDate: string;
+  endDate: string;
+  totalEnrollments: number;
+  series: EnrollmentTrendDayView[];
+}
+
+/**
+ * GET /api/v1/admin/analytics/best-sellers — courses ranked by
+ * enrollment count (active + completed only; withdrawn never counts).
+ * The instructor version filters to the instructor's own courses.
+ */
+export async function getBestSellingCourses(
+  limit: number,
+  instructorId?: string,
+): Promise<BestSellerView[]> {
+  const match: Record<string, unknown> = { status: { $in: ['active', 'completed'] } };
+  if (instructorId !== undefined) {
+    const ownCourses = await CourseModel.find({
+      instructor: new mongoose.Types.ObjectId(instructorId),
+    })
+      .select('_id')
+      .lean()
+      .exec();
+    match.course = { $in: ownCourses.map((course) => course._id) };
+  }
+  const rows = await EnrollmentModel.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    enrollmentCount: number;
+    completedCount: number;
+  }>([
+    { $match: match },
+    {
+      $group: {
+        _id: '$course',
+        enrollmentCount: { $sum: 1 },
+        completedCount: {
+          $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] },
+        },
+      },
+    },
+    { $sort: { enrollmentCount: -1, _id: 1 } },
+    { $limit: limit },
+  ]).exec();
+  if (rows.length === 0) {
+    return [];
+  }
+  const courses = await CourseModel.find({ _id: { $in: rows.map((row) => row._id) } })
+    .populate('instructor', 'name')
+    .lean()
+    .exec();
+  const courseById = new Map(
+    courses.map((course) => [course._id.toString(), course] as const),
+  );
+  const bestSellers: BestSellerView[] = [];
+  for (const row of rows) {
+    const course = courseById.get(row._id.toString());
+    if (course === undefined) {
+      continue;
+    }
+    const instructor = course.instructor as unknown as { name: string };
+    bestSellers.push({
+      courseId: row._id.toString(),
+      courseTitle: course.title,
+      instructorName: instructor.name,
+      enrollmentCount: row.enrollmentCount,
+      completedCount: row.completedCount,
+      completionRate: percentageOrNull(row.completedCount, row.enrollmentCount),
+    });
+  }
+  return bestSellers;
+}
+
+/**
+ * GET .../courses/:courseId/stuck-lessons — the course's lessons
+ * ordered by completion rate ascending, so the lessons where students
+ * get stuck come first. Lessons nobody completed yet (0%) top the
+ * list; lessons with no enrollments at all have a null rate and sort
+ * last. The instructor version reuses the same ownership check as the
+ * existing course analytics (non-owners get a 404).
+ */
+export async function getStuckLessons(
+  courseId: string,
+  viewer: AnalyticsViewer,
+  limit: number,
+): Promise<StuckLessonsView> {
+  const analytics = await getInstructorCourseAnalytics(courseId, viewer);
+  const stuckLessons: StuckLessonView[] = analytics.lessons
+    .map((lesson) => ({
+      lessonId: lesson.lessonId,
+      title: lesson.title,
+      order: lesson.order,
+      completedCount: lesson.completedCount,
+      enrolledStudents: lesson.enrolledStudents,
+      completionRate: lesson.completionRate,
+      dropOffRate: lesson.completionRate === null ? null : 100 - lesson.completionRate,
+    }))
+    .sort((first, second) => {
+      if (first.completionRate === null && second.completionRate === null) {
+        return first.order - second.order;
+      }
+      if (first.completionRate === null) {
+        return 1;
+      }
+      if (second.completionRate === null) {
+        return -1;
+      }
+      if (first.completionRate !== second.completionRate) {
+        return first.completionRate - second.completionRate;
+      }
+      return first.order - second.order;
+    })
+    .slice(0, limit);
+  return {
+    course: analytics.course,
+    enrollmentCount: analytics.enrollmentCount,
+    lessons: stuckLessons,
+  };
+}
+
+/**
+ * GET /api/v1/admin/analytics/enrollment-trends — per-day new
+ * enrollments (active + completed + withdrawn, by enrolledAt) over an
+ * explicit date range (max 90 days). Every day in the range appears,
+ * even with zero enrollments.
+ */
+export async function getEnrollmentTrends(
+  startDate: string,
+  endDate: string,
+): Promise<EnrollmentTrendsView> {
+  const windowStart = startOfUtcDay(new Date(`${startDate}T00:00:00.000Z`));
+  const windowEnd = startOfUtcDay(new Date(`${endDate}T00:00:00.000Z`));
+  const dayCount =
+    Math.round((windowEnd.getTime() - windowStart.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  const nextDayEnd = new Date(windowEnd.getTime() + 24 * 60 * 60 * 1000);
+  const counts = new Map<string, number>();
+  const database = mongoose.connection.db;
+  if (database !== undefined) {
+    const rows = await database
+      .collection('enrollments')
+      .aggregate<DayCountRow>([
+        {
+          $match: {
+            enrolledAt: { $gte: windowStart, $lt: nextDayEnd },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$enrolledAt' } },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .toArray();
+    for (const row of rows) {
+      counts.set(row._id, row.count);
+    }
+  }
+  const series: EnrollmentTrendDayView[] = [];
+  let totalEnrollments = 0;
+  for (let dayIndex = 0; dayIndex < dayCount; dayIndex += 1) {
+    const day = new Date(windowStart.getTime() + dayIndex * 24 * 60 * 60 * 1000);
+    const dayKey = formatUtcDay(day);
+    const newEnrollments = counts.get(dayKey) ?? 0;
+    totalEnrollments += newEnrollments;
+    series.push({ date: dayKey, newEnrollments });
+  }
+  return { startDate, endDate, totalEnrollments, series };
+}
+
 function percentageOrNull(numerator: number, denominator: number): number | null {
   if (denominator === 0) {
     return null;

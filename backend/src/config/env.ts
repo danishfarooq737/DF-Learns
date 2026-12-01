@@ -41,6 +41,26 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
   /** Google OAuth client ID for "Sign in with Google" (public identifier, also used by the frontend). */
   GOOGLE_CLIENT_ID: z.string().optional(),
+  /**
+   * Social Publisher (admin panel) — all optional. Missing tokens never
+   * fake a publish: each platform reports "not configured" until its
+   * credentials are set. Values are secrets; only the NAMES are ever
+   * exposed (via the /config endpoint as booleans).
+   */
+  /** Long-lived Facebook Page access token (Meta Graph API). */
+  META_PAGE_ACCESS_TOKEN: z.string().optional(),
+  /** Facebook Page id that owns the posts. */
+  META_PAGE_ID: z.string().optional(),
+  /** Instagram Business/Creator account id linked to the Facebook Page. */
+  META_INSTAGRAM_BUSINESS_ACCOUNT_ID: z.string().optional(),
+  /** LinkedIn OAuth access token with the "Share on LinkedIn" scope. */
+  LINKEDIN_ACCESS_TOKEN: z.string().optional(),
+  /** LinkedIn person URN of the posting account, e.g. urn:li:person:abc123. */
+  LINKEDIN_PERSON_URN: z.string().optional(),
+  /** TikTok Content Posting API access token (video.upload scope; expires after ~24 hours). */
+  TIKTOK_ACCESS_TOKEN: z.string().optional(),
+  /** Public base URL serving locally stored social images (Instagram needs a public URL). */
+  SOCIAL_IMAGE_BASE_URL: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

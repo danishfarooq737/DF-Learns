@@ -1,4 +1,4 @@
-import { Award, BarChart3, BookOpen, ClipboardList, FolderTree, GraduationCap, LayoutDashboard, ScrollText, ShieldCheck, Sparkles, User, Users } from 'lucide-react';
+import { Award, BarChart3, BookOpen, ClipboardList, FolderTree, GraduationCap, LayoutDashboard, Megaphone, NotebookPen, Package, ScrollText, ShieldCheck, Sparkles, Trophy, User, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { UserRole } from '@/types/api';
 
@@ -19,6 +19,10 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: 'Quizzes', to: '/quizzes', icon: ClipboardList },
   { label: 'AI Assistant', to: '/assistant', icon: Sparkles },
   { label: 'Certificates', to: '/certificates', icon: Award },
+  { label: 'Achievements', to: '/achievements', icon: Trophy },
+  { label: 'My Notes', to: '/my-notes', icon: NotebookPen, roles: ['student'] },
+  { label: 'My Bundles', to: '/my-bundles', icon: Package, roles: ['student'] },
+  { label: 'Social Publisher', to: '/admin/social-publisher', icon: Megaphone, roles: ['admin'] },
   { label: 'Course Review', to: '/admin/courses', icon: ShieldCheck, roles: ['admin'] },
   { label: 'Admin Dashboard', to: '/admin/dashboard', icon: BarChart3, roles: ['admin'] },
   { label: 'Users', to: '/admin/users', icon: Users, roles: ['admin'] },

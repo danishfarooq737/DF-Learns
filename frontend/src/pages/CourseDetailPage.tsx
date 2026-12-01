@@ -20,13 +20,24 @@ import {
 } from '@/services/enrollment.service';
 import { listAvailableQuizzes } from '@/services/quiz.service';
 import type { ApiError } from '@/lib/api-client';
+import { useLanguage } from '@/lib/i18n';
 
-const LESSON_TYPE_LABELS: Record<string, string> = {
-  video: 'Video',
-  text: 'Reading',
-  resource: 'Resource',
-  external: 'External link',
-};
+/** Lesson-type labels, resolved through t() at render time (not module load). */
+function lessonTypeLabel(
+  type: string,
+  t: (key: 'lesson.video' | 'lesson.reading' | 'lesson.resource' | 'lesson.externalLink') => string,
+): string {
+  if (type === 'video') {
+    return t('lesson.video');
+  }
+  if (type === 'text') {
+    return t('lesson.reading');
+  }
+  if (type === 'resource') {
+    return t('lesson.resource');
+  }
+  return t('lesson.externalLink');
+}
 
 /**
  * Published quizzes an enrolled student may take. Hidden entirely for
@@ -39,6 +50,7 @@ function AvailableQuizzesCard({
   courseId: string;
   enabled: boolean;
 }): ReactElement | null {
+  const { t } = useLanguage();
   const quizzesQuery = useQuery({
     queryKey: ['courses', 'quizzes', 'available', courseId],
     queryFn: () => listAvailableQuizzes(courseId),
@@ -56,7 +68,7 @@ function AvailableQuizzesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Quizzes</CardTitle>
+        <CardTitle>{t('courseDetail.quizzes')}</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="space-y-2">
@@ -67,20 +79,20 @@ function AvailableQuizzesCard({
             >
               <span>
                 {quiz.title} · {quiz.questionCount}{' '}
-                {quiz.questionCount === 1 ? 'question' : 'questions'}
+                {quiz.questionCount === 1 ? t('courseDetail.question') : t('courseDetail.questions')}
                 {quiz.timeLimitMinutes !== null ? ` · ${quiz.timeLimitMinutes} min` : ''}
                 {quiz.attemptsRemaining !== null
-                  ? ` · ${quiz.attemptsRemaining} attempts left`
+                  ? ` · ${t('courseDetail.attemptsLeft', { count: quiz.attemptsRemaining })}`
                   : ''}
               </span>
               {quiz.attemptsRemaining === 0 ? (
-                <span className="text-muted-foreground">No attempts left</span>
+                <span className="text-muted-foreground">{t('courseDetail.noAttemptsLeft')}</span>
               ) : (
                 <Link
                   to={`/courses/${courseId}/quizzes/${quiz.id}/attempt`}
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Take quiz
+                  {t('courseDetail.takeQuiz')}
                 </Link>
               )}
             </li>
@@ -98,6 +110,7 @@ function AvailableQuizzesCard({
  * Owners and admins get a link to the curriculum builder.
  */
 export function CourseDetailPage(): ReactElement {
+  const { t } = useLanguage();
   const { courseId } = useParams<{ courseId: string }>();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -180,11 +193,11 @@ export function CourseDetailPage(): ReactElement {
     return (
       <EmptyState
         icon={SearchX}
-        title="Course not found"
-        description="This course does not exist or is not published yet."
+        title={t('courseDetail.courseNotFound')}
+        description={t('lesson.courseNotFoundDesc')}
         action={
           <Link to="/courses" className={buttonVariants()}>
-            Back to courses
+            {t('lesson.backToCourses')}
           </Link>
         }
       />
@@ -210,41 +223,43 @@ export function CourseDetailPage(): ReactElement {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <Layers className="size-4" aria-hidden="true" />
-            {course.sectionCount} {course.sectionCount === 1 ? 'section' : 'sections'}
+            {course.sectionCount}{' '}
+            {course.sectionCount === 1 ? t('courseDetail.section') : t('courseDetail.sections')}
           </span>
           <span className="inline-flex items-center gap-1">
             <PlayCircle className="size-4" aria-hidden="true" />
-            {course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'}
+            {course.lessonCount}{' '}
+            {course.lessonCount === 1 ? t('courseDetail.lesson') : t('courseDetail.lessons')}
           </span>
           <span className="inline-flex items-center gap-1">
             <Clock className="size-4" aria-hidden="true" />
             {formatDuration(course.totalDurationSeconds)}
           </span>
           <span className="font-display text-base font-bold text-foreground">
-            {course.isFree ? 'Free' : `$${course.price}`}
+            {course.isFree ? t('courses.free') : `$${course.price}`}
           </span>
         </div>
         {course.status === 'draft' && course.rejectionReason !== undefined ? (
           <p className="mt-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-            Rejection note: {course.rejectionReason}
+            {t('courseDetail.rejectionNote')}: {course.rejectionReason}
           </p>
         ) : null}
         {isOwnerOrAdmin ? (
           <div className="mt-4 flex flex-wrap gap-2">
             <Link to={`/my-courses/${course.id}/edit`} className={buttonVariants({ variant: 'outline' })}>
-              Edit course
+              {t('courseDetail.editCourse')}
             </Link>
             <Link
               to={`/my-courses/${course.id}/curriculum`}
               className={buttonVariants({ variant: 'outline' })}
             >
-              Curriculum builder
+              {t('courseDetail.curriculumBuilder')}
             </Link>
             <Link
               to={`/my-courses/${course.id}/quizzes`}
               className={buttonVariants({ variant: 'outline' })}
             >
-              Quiz builder
+              {t('courseDetail.quizBuilder')}
             </Link>
           </div>
         ) : null}
@@ -254,12 +269,12 @@ export function CourseDetailPage(): ReactElement {
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>What you will learn</CardTitle>
+              <CardTitle>{t('courseDetail.whatYouWillLearn')}</CardTitle>
             </CardHeader>
             <CardContent>
               {course.learningObjectives.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  The instructor has not listed learning objectives yet.
+                  {t('courseDetail.noObjectives')}
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -276,7 +291,7 @@ export function CourseDetailPage(): ReactElement {
               )}
               {course.prerequisites.length > 0 ? (
                 <div className="mt-6">
-                  <h3 className="text-sm font-semibold">Prerequisites</h3>
+                  <h3 className="text-sm font-semibold">{t('courseDetail.prerequisites')}</h3>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                     {course.prerequisites.map((prerequisite) => (
                       <li key={prerequisite}>{prerequisite}</li>
@@ -289,16 +304,32 @@ export function CourseDetailPage(): ReactElement {
 
           <AvailableQuizzesCard courseId={course.id} enabled={isEnrolled} />
 
+          {isEnrolled || isOwnerOrAdmin ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('courseDetail.forum')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  {t('courseDetail.forumDescription')}
+                </p>
+                <Link to={`/courses/${course.id}/forum`} className={buttonVariants()}>
+                  {t('courseDetail.openForum')}
+                </Link>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
-              <CardTitle>Curriculum</CardTitle>
+              <CardTitle>{t('courseDetail.curriculum')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {curriculumQuery.isPending ? (
                 <Skeleton className="h-32 w-full" />
               ) : sections.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  This course has no sections yet.
+                  {t('courseDetail.noSections')}
                 </p>
               ) : (
                 sections.map((section) => (
@@ -306,7 +337,8 @@ export function CourseDetailPage(): ReactElement {
                     <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-4 py-3">
                       <h3 className="font-semibold">{section.title}</h3>
                       <span className="text-xs text-muted-foreground">
-                        {section.lessonCount} {section.lessonCount === 1 ? 'lesson' : 'lessons'} ·{' '}
+                        {section.lessonCount}{' '}
+                        {section.lessonCount === 1 ? t('courseDetail.lesson') : t('courseDetail.lessons')} ·{' '}
                         {formatDuration(section.totalDurationSeconds)}
                       </span>
                     </div>
@@ -321,7 +353,7 @@ export function CourseDetailPage(): ReactElement {
                             {lesson.title}
                           </span>
                           <span className="shrink-0 text-xs text-muted-foreground">
-                            {LESSON_TYPE_LABELS[lesson.type] ?? lesson.type} ·{' '}
+                            {lessonTypeLabel(lesson.type, t)} ·{' '}
                             {formatDuration(lesson.durationSeconds)}
                           </span>
                         </li>
@@ -338,7 +370,7 @@ export function CourseDetailPage(): ReactElement {
           {canEnroll ? (
             <Card>
               <CardHeader>
-                <CardTitle>Enrollment</CardTitle>
+                <CardTitle>{t('courseDetail.enrollment')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {enrollmentQuery.isPending ? (
@@ -351,7 +383,9 @@ export function CourseDetailPage(): ReactElement {
                       aria-valuenow={progressQuery.data?.progressPercentage ?? 0}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      aria-label={`${progressQuery.data?.progressPercentage ?? 0}% complete`}
+                      aria-label={t('learning.percentComplete', {
+                        percentage: progressQuery.data?.progressPercentage ?? 0,
+                      })}
                     >
                       <div
                         className="h-full rounded-full bg-primary"
@@ -359,9 +393,11 @@ export function CourseDetailPage(): ReactElement {
                       />
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {progressQuery.data?.completedLessons ?? 0} of{' '}
-                      {progressQuery.data?.totalLessons ?? course.lessonCount} lessons completed ·{' '}
-                      {progressQuery.data?.progressPercentage ?? 0}%
+                      {t('lesson.lessonsCompletedCount', {
+                        completed: progressQuery.data?.completedLessons ?? 0,
+                        total: progressQuery.data?.totalLessons ?? course.lessonCount,
+                      })}{' '}
+                      · {progressQuery.data?.progressPercentage ?? 0}%
                     </p>
                     <Link
                       to={
@@ -372,7 +408,7 @@ export function CourseDetailPage(): ReactElement {
                       className={buttonVariants({ className: 'w-full' })}
                     >
                       <PlayCircle className="mr-2 size-4" aria-hidden="true" />
-                      Continue learning
+                      {t('learning.continueLearning')}
                     </Link>
                     {progressQuery.data?.progressPercentage === 100 ? (
                       <Link
@@ -380,7 +416,7 @@ export function CourseDetailPage(): ReactElement {
                         className={buttonVariants({ variant: 'outline', className: 'w-full' })}
                       >
                         <Award className="mr-2 size-4" aria-hidden="true" />
-                        View certificate
+                        {t('learning.viewCertificate')}
                       </Link>
                     ) : null}
                     <Button
@@ -388,26 +424,25 @@ export function CourseDetailPage(): ReactElement {
                       className="w-full"
                       onClick={() => setIsWithdrawDialogOpen(true)}
                     >
-                      Withdraw from course
+                      {t('courseDetail.withdrawFromCourse')}
                     </Button>
                   </>
                 ) : course.isFree ? (
                   <>
                     <p className="text-sm text-muted-foreground">
-                      This course is free — enroll to access all lessons and track your progress.
+                      {t('courseDetail.freeEnrollDesc')}
                     </p>
                     <Button
                       className="w-full"
                       onClick={() => enrollMutation.mutate()}
                       disabled={enrollMutation.isPending}
                     >
-                      {enrollMutation.isPending ? 'Enrolling…' : 'Enroll now — free'}
+                      {enrollMutation.isPending ? t('lesson.enrolling') : t('lesson.enrollFree')}
                     </Button>
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Paid enrollment is not available yet — payments arrive in a later sprint, so
-                    this course cannot be enrolled in for now.
+                    {t('lesson.paidNotAvailable')}
                   </p>
                 )}
                 {enrollError !== null ? (
@@ -420,7 +455,7 @@ export function CourseDetailPage(): ReactElement {
           ) : null}
           <Card>
             <CardHeader>
-              <CardTitle>About the instructor</CardTitle>
+              <CardTitle>{t('courseDetail.aboutInstructor')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <p className="font-semibold">{course.instructor.name}</p>
@@ -428,11 +463,14 @@ export function CourseDetailPage(): ReactElement {
                 <p className="text-sm text-muted-foreground">{course.instructor.bio}</p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No instructor bio yet.
+                  {t('courseDetail.noInstructorBio')}
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                Language: {course.language} · {course.tags.length > 0 ? `Tags: ${course.tags.join(', ')}` : 'No tags'}
+                {t('courseDetail.language')}: {course.language} ·{' '}
+                {course.tags.length > 0
+                  ? `${t('courseDetail.tags')}: ${course.tags.join(', ')}`
+                  : t('courseDetail.noTags')}
               </p>
             </CardContent>
           </Card>
@@ -440,9 +478,9 @@ export function CourseDetailPage(): ReactElement {
       </div>
       <ConfirmDialog
         open={isWithdrawDialogOpen}
-        title="Withdraw from this course?"
-        description="You will lose access to the lesson content until you enroll again. Your progress is kept if you re-enroll."
-        confirmLabel="Withdraw"
+        title={t('courseDetail.withdrawTitle')}
+        description={t('courseDetail.withdrawDesc')}
+        confirmLabel={t('courseDetail.withdraw')}
         destructive
         isPending={withdrawMutation.isPending}
         onConfirm={() => withdrawMutation.mutate()}

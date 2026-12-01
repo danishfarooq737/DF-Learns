@@ -1,8 +1,11 @@
 import { apiRequest } from '@/lib/api-client';
 import type {
   AdminOverview,
+  BestSellersResponse,
+  EnrollmentTrendsResponse,
   InstructorCourseDetailAnalytics,
   InstructorOverview,
+  StuckLessonsResponse,
   TrendsResponse,
 } from '@/types/api';
 
@@ -28,4 +31,35 @@ export async function getInstructorCourseAnalytics(
   return apiRequest<InstructorCourseDetailAnalytics>(
     `/instructor/analytics/courses/${courseId}`,
   );
+}
+
+/** GET /api/v1/admin/analytics/best-sellers — courses ranked by enrollments (admin only). */
+export async function getAdminBestSellers(limit = 5): Promise<BestSellersResponse> {
+  return apiRequest<BestSellersResponse>(`/admin/analytics/best-sellers?limit=${limit}`);
+}
+
+/** GET /api/v1/instructor/analytics/best-sellers — the instructor's own courses ranked. */
+export async function getInstructorBestSellers(limit = 5): Promise<BestSellersResponse> {
+  return apiRequest<BestSellersResponse>(
+    `/instructor/analytics/best-sellers?limit=${limit}`,
+  );
+}
+
+/** GET /api/v1/admin/analytics/enrollment-trends — per-day enrollments over a date range. */
+export async function getEnrollmentTrends(
+  startDate: string,
+  endDate: string,
+): Promise<EnrollmentTrendsResponse> {
+  return apiRequest<EnrollmentTrendsResponse>(
+    `/admin/analytics/enrollment-trends?startDate=${startDate}&endDate=${endDate}`,
+  );
+}
+
+/** GET .../analytics/courses/:courseId/stuck-lessons — lowest lesson completion first. */
+export async function getStuckLessons(
+  courseId: string,
+  scope: 'admin' | 'instructor' = 'admin',
+): Promise<StuckLessonsResponse> {
+  const base = scope === 'admin' ? '/admin/analytics' : '/instructor/analytics';
+  return apiRequest<StuckLessonsResponse>(`${base}/courses/${courseId}/stuck-lessons`);
 }
